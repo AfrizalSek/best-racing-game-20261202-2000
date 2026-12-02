@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>Sirkuit Pesisir Nusantara — Racing</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b3d5c; }
+  #wrap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  #game { display: block; touch-action: none; background: #3f7d3a; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* Kontrol sentuh: ramping di tepi bawah, tidak menutupi track. */
+  #touch { position: fixed; left: 0; right: 0; bottom: 0; display: none; justify-content: space-between;
+    padding: 0 10px 8px; pointer-events: none; z-index: 5; }
+  #touch .grp { display: flex; gap: 10px; pointer-events: auto; }
+  .tbtn { width: 64px; height: 64px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.7);
+    background: rgba(17,24,39,0.55); color: #fff; font: bold 22px system-ui, sans-serif;
+    display: flex; align-items: center; justify-content: center; user-select: none; -webkit-user-select: none; }
+  .tbtn.on { background: rgba(250,204,21,0.75); color: #111827; }
+  .tbtn.gas { background: rgba(34,197,94,0.6); }
+  .tbtn.brk { background: rgba(239,68,68,0.6); }
+  #joy { width: 110px; height: 64px; border-radius: 32px; border: 2px solid rgba(255,255,255,0.7);
+    background: rgba(17,24,39,0.55); color: #fff; font: bold 14px system-ui, sans-serif;
+    display: flex; align-items: center; justify-content: center; user-select: none; -webkit-user-select: none; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="game" aria-label="Sirkuit Pesisir Nusantara: balapan sirkuit top-down 3 lap lawan 5 mobil AI"></canvas></div>
+<p id="status" role="status" aria-live="polite"></p>
+<div id="touch">
+  <div class="grp">
+    <div id="joy">SETIR &lt; &gt;</div>
+    <div class="tbtn" data-k="left">&#9664;</div>
+    <div class="tbtn" data-k="right">&#9654;</div>
+  </div>
+  <div class="grp">
+    <div class="tbtn brk" data-k="brake">REM</div>
+    <div class="tbtn gas" data-k="gas">GAS</div>
+  </div>
+</div>
+<script>
+  // Letterbox: canvas 1280x720 dipertahankan rasionya, tanpa stretch.
+  // Mode sentuh: cadangkan strip 76px di bawah untuk tombol (tidak menutupi track/HUD).
+  (function () {
+    var c = document.getElementById('game');
+    var wrap = document.getElementById('wrap');
+    function fit() {
+      var q = new URLSearchParams(location.search);
+      var touch = q.get('touch') === '1' || (!q.get('shot') && window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+      var availH = touch ? window.innerHeight - 76 : window.innerHeight;
+      var s = Math.min(window.innerWidth / 1280, availH / 720);
+      c.style.width = Math.floor(1280 * s) + 'px';
+      c.style.height = Math.floor(720 * s) + 'px';
+      wrap.style.alignItems = touch ? 'flex-start' : 'center';
+    }
+    window.addEventListener('resize', fit);
+    fit();
+  })();
+</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
