@@ -22,17 +22,17 @@ export function mulberry32(seed) {
 export const CARS = [
   {
     id: 'komodo', name: 'Komodo GT', color: '#0e9e6e', dark: '#065f46', accent: '#a7f3d0',
-    top: 430, accel: 280, brake: 740, grip: 0.92, steer: 2.9, len: 54, wid: 22,
+    top: 320, accel: 280, brake: 740, grip: 0.92, steer: 2.9, len: 54, wid: 22,
     spoiler: true, desc: 'Panjang + rendah, spoiler besar. Top speed tertinggi — raja straight, berat di hairpin.',
   },
   {
     id: 'bajaj', name: 'Bajaj Turbo', color: '#f5b301', dark: '#92400e', accent: '#fef08a',
-    top: 340, accel: 400, brake: 800, grip: 0.95, steer: 3.3, len: 38, wid: 26,
+    top: 255, accel: 400, brake: 800, grip: 0.95, steer: 3.3, len: 38, wid: 26,
     spoiler: false, desc: 'Pendek + lebar, kotak tanpa spoiler. Akselerasi tertinggi — melesat keluar tikungan.',
   },
   {
     id: 'kancil', name: 'Kancil Drift', color: '#db2777', dark: '#831843', accent: '#fbcfe8',
-    top: 380, accel: 310, brake: 720, grip: 0.78, steer: 3.5, len: 46, wid: 21,
+    top: 285, accel: 310, brake: 720, grip: 0.78, steer: 3.5, len: 46, wid: 21,
     spoiler: true, desc: 'Ramping pink, setir paling tajam. Grip rendah = drift panjang, stabil di chicane.',
   },
 ];

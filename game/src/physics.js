@@ -67,16 +67,14 @@ export function stepCar(car, input, dt, fx) {
 
   // Steering: butuh kecepatan, melemah KUAT di kecepatan sangat tinggi
   // (radius belok minimum membesar — masuk tikungan ngebut = meluncur lebar).
-  // Fade 1.0 + ambang understeer 250 (dulu 0.6/540): di top speed baru
-  // yang lebih rendah (430), gas-terus bisa flat-out tikungan tanpa rugi —
-  // rem-awal kalah 1,117 dtk. Hukuman tikungan ngebut harus lebih keras
-  // supaya rem awal tetap membayar. Rem-awal masuk tikungan ~315 px/s
-  // (otoritas ~0.95), gas-terus 430 px/s (otoritas ~0.40).
+  // Ambang diskala ke top baru 320 (dulu 430): fade mulai 220 (dulu 300),
+  // understeer 150 (dulu 250). Gas-terus 320 px/s otoritas ~0,46, rem-awal
+  // ~262 px/s otoritas ~0,83 — rem awal tetap membayar, bukan top speed.
   const spd = Math.abs(newFwd);
-  const spdFac = Math.max(0.35, Math.min(1, spd / 170) * (1 - Math.max(0, (spd - 300) / 300) * 1.0));
+  const spdFac = Math.max(0.35, Math.min(1, spd / 170) * (1 - Math.max(0, (spd - 220) / 250) * 1.0));
   // Understeer: belok tajam di kecepatan tinggi -> otoritas setir jatuh.
   const cornerDemand = Math.abs(input.steer) * spd * spd / 520;
-  const under = cornerDemand > 250 ? Math.max(0.35, 250 / cornerDemand) : 1;
+  const under = cornerDemand > 150 ? Math.max(0.35, 150 / cornerDemand) : 1;
   const steerRate = def.steer * spdFac * under * input.steer;
   car.angle += steerRate * dt * (newFwd >= 0 ? 1 : -1);
   car.steerVis = input.steer;

@@ -5,6 +5,7 @@
 import { TRACK, pointAt } from './track.js';
 import { makeCar, aiDefs } from './cars.js';
 import { mulberry32 } from './config.js';
+import { snapZoneCam } from './camera.js';
 
 // Susun grid 6 mobil; kembalikan array cars dengan posisi sepanjang track.
 export function stageRace(g, opts) {
@@ -50,21 +51,21 @@ export function applyShot(g, name) {
   if (name === '1-cover') {
     // Lap 2/3, dekat garis finis (finish di d=0/L), player menyalip 1 AI.
     // Kamera dibingkai di straight bawah supaya garis finis masuk frame.
-    g.raceTime = 32.467;
+    g.raceTime = 35.717;
     player.lap = 1;
-    placeCar(player, L - 300, -14, 390); // 109 km/h (top baru 430)
+    placeCar(player, L - 300, -14, 280); // 78 km/h (top baru 320)
     player.totalDist = L + (L - 300);
     player.lapTime = 15.0;
-    player.bestLap = 15.217;
-    placeCar(ai[0], L - 120, 16, 360);
+    player.bestLap = 19.283;
+    placeCar(ai[0], L - 120, 16, 270);
     ai[0].totalDist = L + (L - 120); ai[0].lap = 1;
-    placeCar(ai[1], L - 195, 10, 370);
+    placeCar(ai[1], L - 195, 10, 278);
     ai[1].totalDist = L + (L - 195); ai[1].lap = 1;
-    placeCar(ai[2], L - 700, -18, 350);
+    placeCar(ai[2], L - 700, -18, 263);
     ai[2].totalDist = L + (L - 700); ai[2].lap = 1;
-    placeCar(ai[3], L - 980, 14, 355);
+    placeCar(ai[3], L - 980, 14, 266);
     ai[3].totalDist = L + (L - 980); ai[3].lap = 1;
-    placeCar(ai[4], L - 1250, -12, 345);
+    placeCar(ai[4], L - 1250, -12, 259);
     ai[4].totalDist = L + (L - 1250); ai[4].lap = 1;
     g.camShot = { cx: player.x, cy: player.y, zoom: 0.82 };
     g.t = 12.0;
@@ -102,42 +103,42 @@ export function applyShot(g, name) {
   } else if (name === '3-battle') {
     // Duel rapat: 3 mobil berdekatan di Jembatan Kayu (d ~ 0.72L) — seksi
     // baru v2: laguna + dek kayu kelihatan di frame.
-    g.raceTime = 28.467;
+    g.raceTime = 31.717;
     const d0 = L * 0.72;
     player.lap = 1;
     placeCar(player, d0, -10, 254); // 71 km/h
     player.totalDist = L + d0;
     player.lapTime = 11.0;
-    player.bestLap = 15.217;
-    placeCar(ai[0], d0 + 55, 14, 332);
+    player.bestLap = 19.283;
+    placeCar(ai[0], d0 + 55, 14, 249);
     ai[0].totalDist = L + d0 + 55; ai[0].lap = 1;
-    placeCar(ai[1], d0 - 48, -24, 329);
+    placeCar(ai[1], d0 - 48, -24, 247);
     ai[1].totalDist = L + d0 - 48; ai[1].lap = 1;
-    placeCar(ai[2], d0 - 300, 10, 323);
+    placeCar(ai[2], d0 - 300, 10, 242);
     ai[2].totalDist = L + d0 - 300; ai[2].lap = 1;
-    placeCar(ai[3], d0 + 420, -14, 339);
+    placeCar(ai[3], d0 + 420, -14, 254);
     ai[3].totalDist = L + d0 + 420; ai[3].lap = 1;
-    placeCar(ai[4], d0 - 700, 16, 319);
+    placeCar(ai[4], d0 - 700, 16, 239);
     ai[4].totalDist = L + d0 - 700; ai[4].lap = 1;
     g.camShot = { cx: player.x, cy: player.y, zoom: 0.95 };
     g.t = 12.0;
   } else if (name === '4-finish') {
     // Finish: player juara 3, panel hasil.
     g.phase = 'finish';
-    g.raceTime = 48.033;
+    g.raceTime = 59.583;
     player.lap = 3;
     placeCar(player, 120, -12, 60);
     player.totalDist = 3 * L + 120;
     player.finished = true;
-    player.finishTime = 48.033;
-    player.bestLap = 15.217;
-    player.lastLap = 15.217;
+    player.finishTime = 59.583;
+    player.bestLap = 19.283;
+    player.lastLap = 19.583;
     placeCar(ai[0], 260, 14, 55);
-    ai[0].totalDist = 3 * L + 260; ai[0].lap = 3; ai[0].finished = true; ai[0].finishTime = 46.812;
+    ai[0].totalDist = 3 * L + 260; ai[0].lap = 3; ai[0].finished = true; ai[0].finishTime = 58.012;
     placeCar(ai[1], 190, -20, 58);
-    ai[1].totalDist = 3 * L + 190; ai[1].lap = 3; ai[1].finished = true; ai[1].finishTime = 47.505;
+    ai[1].totalDist = 3 * L + 190; ai[1].lap = 3; ai[1].finished = true; ai[1].finishTime = 58.705;
     placeCar(ai[2], 60, 18, 90);
-    ai[2].totalDist = 3 * L + 60; ai[2].lap = 3; ai[2].finished = true; ai[2].finishTime = 48.901;
+    ai[2].totalDist = 3 * L + 60; ai[2].lap = 3; ai[2].finished = true; ai[2].finishTime = 60.401;
     placeCar(ai[3], L - 240, -14, 292);
     ai[3].totalDist = 2 * L + (L - 240); ai[3].lap = 2;
     placeCar(ai[4], L - 520, 12, 288);
@@ -146,5 +147,7 @@ export function applyShot(g, name) {
     g.t = 12.0;
   }
   // Urutan posisi: totalDist sudah diset; lap player di cover = 1 -> LAP 2/3.
+  // Sinkronkan kamera zona ke posisi staged (state().camZone konsisten).
+  if (g.camZone) snapZoneCam(g.camZone, player.idx);
   g.shotReady = true;
 }

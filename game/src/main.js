@@ -13,6 +13,7 @@ import { drawHud, drawMenu, drawResults, drawPaused } from './hud.js';
 import { makeEffects, effectsApi, stepEffects, shakeOffset } from './effects.js';
 import { makeAudio, audioUnlock, audioEngine, audioMusic, audioBeep, audioFinish, audioToggleMute } from './audio.js';
 import { applyShot } from './shots.js';
+import { makeZoneCam, snapZoneCam, stepZoneCam, zoneOf, zoneRot } from './camera.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -32,6 +33,7 @@ const g = {
   cars: [], aiStates: [],
   raceTime: 0, countdown: 3, cdTimer: 0,
   t: 0, cam: { x: 0, y: 0, zoom: 0.9 },
+  camZone: makeZoneCam(),
   camShot: null, shot: null, shotReady: false,
   fx: makeEffects(), audio: makeAudio(),
   input: makeInput(),
@@ -51,6 +53,8 @@ window.__game = {
       playerAngle: p ? p.angle : 0,
       camZoom: g.cam.zoom || 0,
       camRot: g.cam.rot || 0,
+      camZone: g.camZone ? g.camZone.zone : 0,
+      camZoneChanges: g.camZone ? g.camZone.changes : 0,
       playerOff: p ? p.offTrack : false,
       playerDirt: p ? p.onDirt : false,
       playerX: p ? p.x : 0, playerY: p ? p.y : 0,
@@ -81,6 +85,9 @@ function buildGrid() {
 
 function startCountdown() {
   buildGrid();
+  // Kamera zona dijepret ke zona start (timur/bawah) — tanpa transisi.
+  const player0 = g.cars.find((c) => c.isPlayer);
+  if (player0) snapZoneCam(g.camZone, player0.idx);
   g.phase = 'countdown';
   g.countdown = 3;
   g.cdTimer = 0;
@@ -104,6 +111,8 @@ function resetPlayerToTrack() {
   player.angle = Math.atan2(p.ty, p.tx);
   player.vx = 0; player.vy = 0; player.speed = 0;
   player.boosting = 0;
+  // RESET juga menjepret kamera ke zona posisi baru (tanpa transisi).
+  snapZoneCam(g.camZone, player.idx);
   return true;
 }
 window.__game.resetPlayer = resetPlayerToTrack;
@@ -128,17 +137,19 @@ function autoInput(car) {
   // sampai nempel 4-5 dtk. Term -lat*0.03 menarik mobil kembali ke centerline.
   const lat = lateral(car.x, car.y, car.idx);
   const steer = Math.max(-1, Math.min(1, diff * 2.4 - lat * 0.03));
-  // Target speed: kurvatura max-rate 260px ke depan, faktor 1.45 — di top
-  // speed baru (430) target 1.2 terlalu konservatif (rem kalah dari gas
-  // karena terlalu sering melambat); rem hanya membayar di tikungan tajam.
-  let vTarget = Math.min(car.def.top, cornerSpeedAt(d, 260) * 1.45);
+  // Target speed: kurvatura max-rate 260px ke depan, faktor 1.35 — di top
+  // speed baru (320) faktor 1.45 tak pernah rem (target min 316 ≈ top).
+  // Sweep terukur (solo 1 lap, deterministik): ×1.1 rem kalah 0,183 dtk
+  // (over-braking), ×1.25 menang 0,117, ×1.35 menang 0,200, ×1.45 kalah
+  // 0,017. Hukuman gas datang dari fade setir, bukan dari rem.
+  let vTarget = Math.min(car.def.top, cornerSpeedAt(d, 260) * 1.35);
   if (!Number.isFinite(vTarget)) vTarget = car.def.top; // pengaman: jangan beku
   if (AUTO === 'gas') vTarget = car.def.top; // gas terus, tanpa rem
   let gas = 0, brake = 0;
   if (car.speed < vTarget) gas = 1;
   else if (car.speed > vTarget + 25) brake = 1;
   // v2: rem paksa hanya saat benar-benar mau belok tajam (dulu 0.9/320, over-braking).
-  if (AUTO === 'brake' && Math.abs(diff) > 1.25 && car.speed > 380) brake = 1;
+  if (AUTO === 'brake' && Math.abs(diff) > 1.25 && car.speed > 240) brake = 1;
   if (brake) gas = 0;
   return { steer, gas, brake };
 }
@@ -200,6 +211,9 @@ function update(dt) {
     }
   }
   collideCars(g.cars);
+  // Kamera zona: maju hanya saat zona baru dilewati jelas (hysteresis di
+  // stepZoneCam); koreksi setir / crash kecil tidak memutar kamera.
+  if (player) stepZoneCam(g.camZone, player.idx, player.totalDist, dt);
   stepEffects(g.fx, dt);
   audioEngine(g.audio, player ? player.speed / 520 : 0, player ? player.drift > 0 : false, true);
   audioMusic(g.audio);
@@ -212,9 +226,9 @@ function render() {
     return;
   }
   const player = g.cars.find((c) => c.isPlayer);
-  // Kamera CHASE: dunia berputar mengikuti mobil — mobil selalu menghadap
-  // atas layar, seperti kamera di belakang mobil. HUD + minimap digambar
-  // setelah restore, jadi tetap utara-atas.
+  // Kamera ZONA: dunia berputar hanya 4 arah (per zona track) — mobil
+  // berputar mengikuti heading-nya, kamera diam di tiap zona. HUD + minimap
+  // digambar setelah restore, jadi tetap utara-atas.
   // Zoom adaptif aspek: pakai aspek VIEWPORT (bukan canvas — canvas selalu
   // 16:9). Layar lebar-pendek (HP landscape ~20:9) zoom naik supaya
   // tampilan lebih besar; layar 16:9 tetap zoom dasar 0.9.
@@ -230,10 +244,16 @@ function render() {
     zoom = 0.9 * aspectF;
     cx = player.x; cy = player.y;
   } else { cx = 880; cy = 540; zoom = 0.6; }
-  // Sudut putar dunia: arah hidung mobil -> atas layar (-y).
+  // KAMERA ZONA (fix pusing 3 Des 21:06 WIB): orientasi dunia terkuantisasi
+  // ke 4 arah zona track — DIAM selama mobil di satu zona, pindah hanya di
+  // batas zona dengan transisi halus 0,4 dtk. Mobil tetap berputar mengikuti
+  // heading-nya; yang dikunci hanya kamera. Shot beku pakai rotasi zona
+  // posisi staged (tanpa transisi).
   // Pusat putar = posisi PLAYER (bukan pusat shot): mobil tetap di tempat
   // yang dibingkai camShot, mobil lain di sekitarnya tetap masuk frame.
-  const rot = player ? -(player.angle + Math.PI / 2) : 0;
+  const rot = player
+    ? (g.camShot ? zoneRot(zoneOf(player.idx)) : g.camZone.rot)
+    : 0;
   const rx = player ? player.x : cx;
   const ry = player ? player.y : cy;
   const vw = VIEW.w / zoom, vh = VIEW.h / zoom;

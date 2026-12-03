@@ -29,7 +29,7 @@ export function aiInput(car, ai, playerDist, raceTime) {
   const lat = lateral(car.x, car.y, car.idx);
   let steer = Math.max(-1, Math.min(1, diff * 2.4 - (lat - ai.lat) * 0.03));
   // Kurangi setir di kecepatan tinggi supaya tidak zigzag.
-  steer *= Math.max(0.55, 1 - Math.max(0, car.speed - 380) / 500);
+  steer *= Math.max(0.55, 1 - Math.max(0, car.speed - 285) / 500);
 
   // Target speed: kurvatura 260px ke depan; rem lebih awal di hairpin/chicane.
   let vTarget = Math.min(car.def.top, cornerSpeedAt(d, 260) * 0.97);
@@ -46,7 +46,7 @@ export function aiInput(car, ai, playerDist, raceTime) {
   if (car.speed < vTarget) gas = 1;
   else if (car.speed > vTarget + 25) brake = 1;
   // Rem juga saat sudut ke target sangat besar (mau belok tajam).
-  if (Math.abs(diff) > 0.9 && car.speed > 320) brake = 1;
+  if (Math.abs(diff) > 0.9 && car.speed > 240) brake = 1;
   if (brake) gas = 0;
   return { steer, gas, brake };
 }
