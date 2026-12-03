@@ -20,12 +20,30 @@
   .tbtn.on { background: rgba(250,204,21,0.75); color: #111827; }
   .tbtn.gas { background: rgba(34,197,94,0.6); }
   .tbtn.brk { background: rgba(239,68,68,0.6); }
+  .tbtn.reset { font-size: 13px; background: rgba(245,179,1,0.6); }
   #joy { width: 110px; height: 64px; border-radius: 32px; border: 2px solid rgba(255,255,255,0.7);
     background: rgba(17,24,39,0.55); color: #fff; font: bold 14px system-ui, sans-serif;
     display: flex; align-items: center; justify-content: center; user-select: none; -webkit-user-select: none; }
+  /* Putar-CSS: kalau penampil tidak memutar viewport saat HP diputar,
+     tombol MIRING memutar game 90 derajat lewat transform. */
+  #rot { position: fixed; inset: 0; }
+  #rot.on { left: 50%; top: 50%; right: auto; bottom: auto; width: 100vh; height: 100vw;
+    transform: translate(-50%, -50%) rotate(90deg); }
+  #miring { position: fixed; top: 10px; right: 10px; z-index: 10; display: none;
+    min-width: 76px; height: 44px; padding: 0 12px; border-radius: 22px;
+    border: 2px solid rgba(255,255,255,0.7); background: rgba(17,24,39,0.65);
+    color: #fff; font: bold 15px system-ui, sans-serif; }
+  /* Bar sempit (viewport portrait 390px, atau putar di viewport landscape):
+     isi bar ~428px meluber keluar layar — kecilkan tombol supaya muat. */
+  #touch.compact .tbtn { width: 48px; height: 48px; font-size: 18px; }
+  #touch.compact .tbtn.reset { font-size: 11px; }
+  #touch.compact #joy { width: 84px; height: 48px; font-size: 12px; }
+  #touch.compact .grp { gap: 6px; }
+  #touch.compact { padding: 0 8px 6px; }
 </style>
 </head>
 <body>
+<div id="rot">
 <div id="wrap"><canvas id="game" aria-label="Sirkuit Pesisir Nusantara: balapan sirkuit top-down 3 lap lawan 5 mobil AI"></canvas></div>
 <p id="status" role="status" aria-live="polite"></p>
 <div id="touch">
@@ -35,26 +53,84 @@
     <div class="tbtn" data-k="right">&#9654;</div>
   </div>
   <div class="grp">
+    <div class="tbtn reset" data-k="reset">RESET</div>
     <div class="tbtn brk" data-k="brake">REM</div>
     <div class="tbtn gas" data-k="gas">GAS</div>
   </div>
 </div>
+</div>
+<button id="miring" type="button">MIRING</button>
 <script>
-  // Letterbox: canvas 1280x720 dipertahankan rasionya, tanpa stretch.
-  // Mode sentuh: cadangkan strip 76px di bawah untuk tombol (tidak menutupi track/HUD).
+  // Tampilan BESAR (fix #5): bar sentuh menumpuk di atas canvas (overlay),
+  // bukan mencadangkan strip 76px — canvas pakai tinggi penuh viewport,
+  // skala ikut lebar. Zoom kamera adaptif aspek ada di main.js render().
+  // Tombol MIRING: putar game 90 derajat lewat CSS (#rot.on) bila penampil
+  // tidak memutar viewport saat HP diputar; ketuk lagi = kembali tegak.
   (function () {
     var c = document.getElementById('game');
     var wrap = document.getElementById('wrap');
-    function fit() {
+    var rot = document.getElementById('rot');
+    var miring = document.getElementById('miring');
+    var rotated = false;
+    var fsByUs = false;
+    var lastLandscape = window.innerWidth > window.innerHeight;
+    function isTouch() {
       var q = new URLSearchParams(location.search);
-      var touch = q.get('touch') === '1' || (!q.get('shot') && window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-      var availH = touch ? window.innerHeight - 76 : window.innerHeight;
-      var s = Math.min(window.innerWidth / 1280, availH / 720);
+      return q.get('touch') === '1' || (!q.get('shot') && window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    }
+    function fit() {
+      // Kalau viewport BERUBAH dari portrait ke landscape (HP benar-benar
+      // diputar + penampil ikut memutar), matikan putar-CSS supaya tidak dobel.
+      // Viewport yang dari awal sudah landscape tidak memicu ini.
+      var nowLandscape = window.innerWidth > window.innerHeight;
+      if (rotated && nowLandscape && !lastLandscape) { lastLandscape = nowLandscape; setRotated(false); return; }
+      lastLandscape = nowLandscape;
+      var touch = isTouch();
+      var W = rotated ? window.innerHeight : window.innerWidth;
+      var H = rotated ? window.innerWidth : window.innerHeight;
+      var s = Math.min(W / 1280, H / 720);
       c.style.width = Math.floor(1280 * s) + 'px';
       c.style.height = Math.floor(720 * s) + 'px';
-      wrap.style.alignItems = touch ? 'flex-start' : 'center';
+      wrap.style.alignItems = 'center';
+      if (miring) miring.style.display = touch ? 'block' : 'none';
+      // Bar sentuh butuh ~490px; kalau lebar tersedia < 440px, pakai tombol kecil.
+      var bar = document.getElementById('touch');
+      if (bar) bar.classList.toggle('compact', W < 440);
     }
+    function setRotated(on) {
+      rotated = on;
+      if (rot) rot.classList.toggle('on', on);
+      if (miring) miring.textContent = on ? 'TEGAK' : 'MIRING';
+      fit();
+    }
+    function toggleRotate() {
+      var next = !rotated;
+      setRotated(next);
+      if (next) {
+        // Best-effort: fullscreen + kunci landscape; gagal = tetap jalan via CSS.
+        try {
+          var p = document.documentElement.requestFullscreen
+            ? document.documentElement.requestFullscreen() : Promise.resolve();
+          Promise.resolve(p).then(function () {
+            fsByUs = true;
+            try {
+              if (screen.orientation && screen.orientation.lock) {
+                var q = screen.orientation.lock('landscape');
+                if (q && q.catch) q.catch(function () {});
+              }
+            } catch (e) {}
+          }).catch(function () {});
+        } catch (e) {}
+      } else {
+        try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {}
+        try { if (fsByUs && document.fullscreenElement) { var r = document.exitFullscreen(); if (r && r.catch) r.catch(function () {}); } } catch (e) {}
+        fsByUs = false;
+      }
+    }
+    if (miring) miring.addEventListener('click', function (e) { e.preventDefault(); toggleRotate(); });
     window.addEventListener('resize', fit);
+    // API untuk tes otomatis.
+    window.__rotate = { isRotated: function () { return rotated; }, toggle: toggleRotate, set: setRotated };
     fit();
   })();
 </script>

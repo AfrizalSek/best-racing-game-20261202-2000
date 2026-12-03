@@ -1,7 +1,7 @@
 // HUD: posisi, lap, waktu, speed, minimap, boost, countdown, menu, hasil.
 // Semua digambar di canvas supaya ikut ke screenshot.
 
-import { VIEW, LAPS, KMH, CARS } from './config.js';
+import { VIEW, WORLD, LAPS, KMH, CARS } from './config.js';
 import { TRACK, pointAt } from './track.js';
 import { raceOrder } from './cars.js';
 
@@ -26,7 +26,7 @@ export function drawHud(ctx, g) {
   ctx.font = 'bold 17px system-ui, sans-serif';
   ctx.fillText(`LAP ${Math.min(LAPS, player.lap + 1)}/${LAPS}`, 28, 88);
   ctx.fillStyle = '#facc15';
-  ctx.font = 'bold 15px system-ui, sans-serif';
+  ctx.font = 'bold 13px system-ui, sans-serif';
   ctx.fillText(player.def.name.toUpperCase(), 96, 34);
 
   // Waktu tengah atas.
@@ -42,32 +42,36 @@ export function drawHud(ctx, g) {
   ctx.fillText(`BEST LAP ${fmt(player.bestLap)}`, W / 2 - 138, 76);
 
   // Minimap kanan atas: bentuk track + dot mobil + garis finis.
-  drawMinimap(ctx, g, W - 216, 12, 202, 128);
+  // Mode sentuh: geser kiri 100px supaya tidak ketutup tombol MIRING,
+  // dan panel speed diangkat (lihat lift) supaya tidak ketutup bar sentuh.
+  const lift = g.input.usingTouch ? 140 : 0;
+  drawMinimap(ctx, g, g.input.usingTouch ? W - 316 : W - 216, 12, 202, 128);
 
-  // Speed kanan bawah.
+  // Speed kanan bawah (diangkat di mode sentuh: bar tombol menumpuk di
+  // atas 76px bawah canvas, panel harus berakhir di atas tombol).
   ctx.fillStyle = 'rgba(17,24,39,0.72)';
-  ctx.fillRect(W - 218, H - 96, 204, 82);
+  ctx.fillRect(W - 218, H - 96 - lift, 204, 82);
   ctx.fillStyle = '#f8fafc';
   ctx.font = 'bold 46px system-ui, sans-serif';
   ctx.textAlign = 'right';
-  ctx.fillText(`${Math.round(player.speed * KMH)}`, W - 84, H - 34);
+  ctx.fillText(`${Math.round(player.speed * KMH)}`, W - 84, H - 34 - lift);
   ctx.font = 'bold 18px system-ui, sans-serif';
   ctx.fillStyle = '#facc15';
-  ctx.fillText('km/h', W - 28, H - 34);
+  ctx.fillText('km/h', W - 28, H - 34 - lift);
   ctx.textAlign = 'left';
   // Indikator boost.
   if (player.boosting > 0) {
     ctx.fillStyle = '#22c55e';
     ctx.font = 'bold 20px system-ui, sans-serif';
-    ctx.fillText('BOOST!', W - 204, H - 104);
+    ctx.fillText('BOOST!', W - 204, H - 104 - lift);
   } else if (player.offTrack) {
     ctx.fillStyle = '#f87171';
     ctx.font = 'bold 18px system-ui, sans-serif';
-    ctx.fillText('RUMPUT — LAMBAT', W - 204, H - 104);
+    ctx.fillText('RUMPUT — LAMBAT', W - 204, H - 104 - lift);
   } else if (player.onDirt) {
     ctx.fillStyle = '#d97706';
     ctx.font = 'bold 18px system-ui, sans-serif';
-    ctx.fillText('SHORTCUT TANAH', W - 204, H - 104);
+    ctx.fillText('SHORTCUT TANAH', W - 204, H - 104 - lift);
   }
 
   // Pesan scrape.
@@ -75,7 +79,7 @@ export function drawHud(ctx, g) {
     ctx.fillStyle = '#f87171';
     ctx.font = 'bold 34px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('SCRAPE!', W / 2, H - 130);
+    ctx.fillText('SCRAPE!', W / 2, H - 130 - lift);
     ctx.textAlign = 'left';
   }
 
@@ -129,9 +133,9 @@ function panel(ctx, x, y, w, h) {
 
 function drawMinimap(ctx, g, x, y, w, h) {
   panel(ctx, x, y, w, h);
-  const sx = w / 1760, sy = h / 1080;
+  const sx = w / WORLD.w, sy = h / WORLD.h;
   const s = Math.min(sx, sy) * 0.92;
-  const ox = x + (w - 1760 * s) / 2, oy = y + (h - 1080 * s) / 2;
+  const ox = x + (w - WORLD.w * s) / 2, oy = y + (h - WORLD.h * s) / 2;
   ctx.strokeStyle = '#9ca3af';
   ctx.lineWidth = 5;
   ctx.beginPath();
@@ -177,7 +181,7 @@ export function drawMenu(ctx, g) {
   ctx.fillText('NUSANTARA', W / 2, 172);
   ctx.fillStyle = '#facc15';
   ctx.font = 'bold 22px system-ui, sans-serif';
-  ctx.fillText('Top-down circuit racer  •  3 lap  •  6 mobil  •  rem awal = menang tikungan', W / 2, 216);
+  ctx.fillText('Top-down circuit racer  •  3 lap  •  6 mobil  •  track 2x lebih panjang + Jembatan Kayu  •  kamera berputar mengikuti mobil  •  rem awal = menang tikungan', W / 2, 216);
   ctx.fillStyle = '#f8fafc';
   ctx.font = 'bold 26px system-ui, sans-serif';
   ctx.fillText('PILIH MOBILMU  (klik / tekan 1-2-3)', W / 2, 282);
@@ -213,7 +217,7 @@ export function drawMenu(ctx, g) {
   ctx.fillText('SPASI / KETUK UNTUK MULAI BALAPAN', W / 2, 576);
   ctx.font = '17px system-ui, sans-serif';
   ctx.fillStyle = '#d1d5db';
-  ctx.fillText('W/↑ gas  •  S/↓ rem  •  A D / ← → setir  •  P jeda  •  M suara  •  Boost pad hijau sebelum chicane, shortcut tanah memotong chicane', W / 2, 610);
+  ctx.fillText('W/↑ gas  •  S/↓ rem  •  A D / ← → setir  •  R reset ke track  •  P jeda  •  M suara  •  Boost pad hijau sebelum chicane, shortcut tanah memotong chicane', W / 2, 610);
   ctx.textAlign = 'left';
 }
 

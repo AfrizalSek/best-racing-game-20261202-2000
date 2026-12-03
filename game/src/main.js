@@ -3,11 +3,11 @@
 // AWAL loop(), update+render dalam try/catch, error ke window.__game.lastError.
 
 import { VIEW, WORLD, LAPS, RACERS, KMH, CARS } from './config.js';
-import { TRACK, pointAt, cornerSpeedAt } from './track.js';
+import { TRACK, pointAt, cornerSpeedAt, lateral } from './track.js';
 import { makeCar, aiDefs, raceOrder } from './cars.js';
 import { stepCar, collideCars } from './physics.js';
 import { makeAiState, aiInput } from './ai.js';
-import { makeInput, bindKeyboard, readInput, consumePressed, touchPress, touchRelease, touchAxis } from './input.js';
+import { makeInput, bindKeyboard, readInput, consumePressed, touchPress, touchRelease, touchAxis, releaseAll } from './input.js';
 import { drawWorld, drawCar } from './render.js';
 import { drawHud, drawMenu, drawResults, drawPaused } from './hud.js';
 import { makeEffects, effectsApi, stepEffects, shakeOffset } from './effects.js';
@@ -48,6 +48,9 @@ window.__game = {
       playerLap: p ? p.lap : 0,
       playerTotal: p ? p.totalDist : 0,
       playerSpeed: p ? p.speed : 0,
+      playerAngle: p ? p.angle : 0,
+      camZoom: g.cam.zoom || 0,
+      camRot: g.cam.rot || 0,
       playerOff: p ? p.offTrack : false,
       playerDirt: p ? p.onDirt : false,
       playerX: p ? p.x : 0, playerY: p ? p.y : 0,
@@ -91,6 +94,20 @@ function finishRace() {
   audioFinish(g.audio);
 }
 
+// RESET KE TRACK: teleport player ke centerline terdekat, speed 0,
+// arah = tangen track. Jalan keluar saat nancep rumput / nempel dinding.
+function resetPlayerToTrack() {
+  const player = g.cars.find((c) => c.isPlayer);
+  if (!player || (g.phase !== 'race' && g.phase !== 'countdown')) return false;
+  const p = TRACK.pts[player.idx];
+  player.x = p.x; player.y = p.y;
+  player.angle = Math.atan2(p.ty, p.tx);
+  player.vx = 0; player.vy = 0; player.speed = 0;
+  player.boosting = 0;
+  return true;
+}
+window.__game.resetPlayer = resetPlayerToTrack;
+
 function restart() {
   g.phase = 'menu';
   g.cars = [];
@@ -100,18 +117,28 @@ function restart() {
 // mode 'gas' = tidak pernah rem; 'brake' = rem awal sebelum tikungan tajam.
 function autoInput(car) {
   const d = TRACK.pts[car.idx].dist + car.lap * TRACK.length;
+  // v2: lookahead 150 (220 terbukti motong tikungan -> rumput).
   const ahead = pointAt(d + 150);
   const want = Math.atan2(ahead.y - car.y, ahead.x - car.x);
   let diff = want - car.angle;
   while (diff > Math.PI) diff -= Math.PI * 2;
   while (diff < -Math.PI) diff += Math.PI * 2;
-  const steer = Math.max(-1, Math.min(1, diff * 2.4));
-  let vTarget = Math.min(car.def.top, cornerSpeedAt(d, 260) * 0.97);
+  // Koreksi lateral (Stanley): pure-pursuit saja tidak mengoreksi offset
+  // lateral — velocity lag saat belok panjang mendorong mobil ke dinding
+  // sampai nempel 4-5 dtk. Term -lat*0.03 menarik mobil kembali ke centerline.
+  const lat = lateral(car.x, car.y, car.idx);
+  const steer = Math.max(-1, Math.min(1, diff * 2.4 - lat * 0.03));
+  // Target speed: kurvatura max-rate 260px ke depan, faktor 1.45 — di top
+  // speed baru (430) target 1.2 terlalu konservatif (rem kalah dari gas
+  // karena terlalu sering melambat); rem hanya membayar di tikungan tajam.
+  let vTarget = Math.min(car.def.top, cornerSpeedAt(d, 260) * 1.45);
+  if (!Number.isFinite(vTarget)) vTarget = car.def.top; // pengaman: jangan beku
   if (AUTO === 'gas') vTarget = car.def.top; // gas terus, tanpa rem
   let gas = 0, brake = 0;
   if (car.speed < vTarget) gas = 1;
   else if (car.speed > vTarget + 25) brake = 1;
-  if (AUTO === 'brake' && Math.abs(diff) > 0.9 && car.speed > 320) brake = 1;
+  // v2: rem paksa hanya saat benar-benar mau belok tajam (dulu 0.9/320, over-braking).
+  if (AUTO === 'brake' && Math.abs(diff) > 1.25 && car.speed > 380) brake = 1;
   if (brake) gas = 0;
   return { steer, gas, brake };
 }
@@ -155,6 +182,7 @@ function update(dt) {
     return;
   }
   // race
+  if (pressed.reset) resetPlayerToTrack();
   g.raceTime += dt;
   const player = g.cars.find((c) => c.isPlayer);
   const fxApi = effectsApi(g.fx);
@@ -184,14 +212,30 @@ function render() {
     return;
   }
   const player = g.cars.find((c) => c.isPlayer);
-  // Kamera: ikut player; shot pakai framing tetap.
+  // Kamera CHASE: dunia berputar mengikuti mobil — mobil selalu menghadap
+  // atas layar, seperti kamera di belakang mobil. HUD + minimap digambar
+  // setelah restore, jadi tetap utara-atas.
+  // Zoom adaptif aspek: pakai aspek VIEWPORT (bukan canvas — canvas selalu
+  // 16:9). Layar lebar-pendek (HP landscape ~20:9) zoom naik supaya
+  // tampilan lebih besar; layar 16:9 tetap zoom dasar 0.9.
+  const rotEl = document.getElementById('rot');
+  const isRot = !!(rotEl && rotEl.classList.contains('on'));
+  const vwPx = isRot ? window.innerHeight : window.innerWidth;
+  const vhPx = isRot ? window.innerWidth : window.innerHeight;
+  const aspectF = Math.max(0.85, Math.min(1.3, (vwPx / vhPx) / (VIEW.w / VIEW.h)));
   let cx, cy, zoom;
   if (g.camShot) {
-    cx = g.camShot.cx; cy = g.camShot.cy; zoom = g.camShot.zoom;
+    cx = g.camShot.cx; cy = g.camShot.cy; zoom = g.camShot.zoom * aspectF;
   } else if (player) {
-    zoom = 0.9;
+    zoom = 0.9 * aspectF;
     cx = player.x; cy = player.y;
   } else { cx = 880; cy = 540; zoom = 0.6; }
+  // Sudut putar dunia: arah hidung mobil -> atas layar (-y).
+  // Pusat putar = posisi PLAYER (bukan pusat shot): mobil tetap di tempat
+  // yang dibingkai camShot, mobil lain di sekitarnya tetap masuk frame.
+  const rot = player ? -(player.angle + Math.PI / 2) : 0;
+  const rx = player ? player.x : cx;
+  const ry = player ? player.y : cy;
   const vw = VIEW.w / zoom, vh = VIEW.h / zoom;
   let camX = Math.max(0, Math.min(WORLD.w - vw, cx - vw / 2));
   let camY = Math.max(0, Math.min(WORLD.h - vh, cy - vh / 2));
@@ -199,13 +243,17 @@ function render() {
   if (vw >= WORLD.w) camX = (WORLD.w - vw) / 2;
   if (vh >= WORLD.h) camY = (WORLD.h - vh) / 2;
   const sh = shakeOffset(g.fx, g.t);
-  g.cam = { x: camX, y: camY, w: vw, h: vh };
+  g.cam = { x: camX, y: camY, w: vw, h: vh, zoom, rot };
   ctx.save();
   ctx.scale(zoom, zoom);
   ctx.translate(-camX + sh.x / zoom, -camY + sh.y / zoom);
+  // Putar dunia di sekitar mobil (atau pusat shot): mobil menghadap atas.
+  ctx.translate(rx, ry);
+  ctx.rotate(rot);
+  ctx.translate(-rx, -ry);
   drawWorld(ctx, g.cam, g.fx, g.t);
   const order = [...g.cars].sort((a, b) => a.y - b.y);
-  for (const car of order) drawCar(ctx, car);
+  for (const car of order) drawCar(ctx, car, rot);
   ctx.restore();
   if (g.phase === 'finish') drawResults(ctx, g);
   else drawHud(ctx, g);
@@ -238,21 +286,50 @@ function wireTouch() {
   if (SHOT) return; // shot pakai layout keyboard, tombol disembunyikan
   bar.style.display = 'flex';
   g.input.usingTouch = true;
+  // Failsafe lepas-GAS (temuan #4, sisi input): pointer apapun yang berakhir
+  // di level window / hilang (lostpointercapture) / tab disembunyikan
+  // melepas SEMUA tombol + joystick, supaya mobil tidak maju terus.
+  const releaseAllTouch = () => {
+    releaseAll(g.input);
+    for (const b of bar.querySelectorAll('.tbtn')) b.classList.remove('on');
+  };
+  window.__releaseAllTouch = releaseAllTouch;
+  const releaseAllWindow = () => { releaseAllTouch(); };
+  window.addEventListener('pointerup', releaseAllWindow);
+  window.addEventListener('pointercancel', releaseAllWindow);
+  window.addEventListener('lostpointercapture', releaseAllWindow);
   for (const el of bar.querySelectorAll('[data-k]')) {
     const k = el.dataset.k;
+    if (k === 'reset') {
+      // RESET KE TRACK: bukan tombol tahan — ketuk langsung reset.
+      el.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); audioUnlock(g.audio);
+        el.classList.add('on');
+        resetPlayerToTrack();
+        setTimeout(() => el.classList.remove('on'), 150);
+      });
+      continue;
+    }
     const down = (e) => { e.preventDefault(); audioUnlock(g.audio); touchPress(g.input, k); el.classList.add('on'); };
     const up = (e) => { e.preventDefault(); touchRelease(g.input, k); el.classList.remove('on'); };
     el.addEventListener('pointerdown', down);
     el.addEventListener('pointerup', up);
     el.addEventListener('pointerleave', up);
     el.addEventListener('pointercancel', up);
+    el.addEventListener('lostpointercapture', up);
   }
   const joy = document.getElementById('joy');
   if (joy) {
     let joyId = null;
     const setAxis = (e) => {
       const r = joy.getBoundingClientRect();
-      const v = ((e.clientX - r.left) / r.width) * 2 - 1;
+      // Saat #rot.on (putar 90 derajat searah jarum jam), sumbu-x lokal joy
+      // mengarah ke bawah visual: pakai clientY sepanjang tinggi visual bar.
+      const rot = document.getElementById('rot');
+      const isRot = rot && rot.classList.contains('on');
+      const v = isRot
+        ? ((e.clientY - r.top) / r.height) * 2 - 1
+        : ((e.clientX - r.left) / r.width) * 2 - 1;
       touchAxis(g.input, v);
     };
     joy.addEventListener('pointerdown', (e) => { joyId = e.pointerId; joy.setPointerCapture(e.pointerId); setAxis(e); });
@@ -260,6 +337,7 @@ function wireTouch() {
     const end = (e) => { if (e.pointerId === joyId) { joyId = null; touchAxis(g.input, 0); } };
     joy.addEventListener('pointerup', end);
     joy.addEventListener('pointercancel', end);
+    joy.addEventListener('lostpointercapture', end);
   }
   // Ketuk layar = mulai / lanjut dari jeda.
   document.addEventListener('pointerdown', () => {
@@ -268,18 +346,28 @@ function wireTouch() {
 }
 
 function autoPause() {
+  releaseAll(g.input);
   if (g.phase === 'race') { g.prevPhase = 'race'; g.phase = 'paused'; }
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) autoPause(); });
-window.addEventListener('blur', () => { if (!SHOT) autoPause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { releaseAll(g.input); autoPause(); } });
+window.addEventListener('blur', () => { releaseAll(g.input); if (!SHOT) autoPause(); });
 
 // Klik menu: pilih mobil + mulai.
 canvas.addEventListener('pointerdown', (e) => {
   audioUnlock(g.audio);
   if (g.phase === 'menu') {
     const r = canvas.getBoundingClientRect();
-    const x = (e.clientX - r.left) * (VIEW.w / r.width);
-    const y = (e.clientY - r.top) * (VIEW.h / r.height);
+    const rot = document.getElementById('rot');
+    let x, y;
+    if (rot && rot.classList.contains('on')) {
+      // Putar 90 derajat searah jarum jam: x lokal = dari atas visual,
+      // y lokal = dari kanan visual (kebalikan putar).
+      x = (e.clientY - r.top) * (VIEW.w / r.height);
+      y = (r.right - e.clientX) * (VIEW.h / r.width);
+    } else {
+      x = (e.clientX - r.left) * (VIEW.w / r.width);
+      y = (e.clientY - r.top) * (VIEW.h / r.height);
+    }
     for (let i = 0; i < 3; i++) {
       const cx = VIEW.w / 2 - 500 + i * 340, cy = 330;
       if (x >= cx && x <= cx + 320 && y >= cy && y <= cy + 210) { g.choice = i; g.choiceDef = CARS[i]; return; }

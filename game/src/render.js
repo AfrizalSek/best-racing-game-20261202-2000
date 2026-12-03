@@ -2,7 +2,7 @@
 // boost pad, shortcut tanah, pasar, pohon, mobil, efek.
 
 import { TRACK_HALF, WORLD } from './config.js';
-import { TRACK, FINISH, BOOST_PAD, SHORTCUT, DECO, pointAt } from './track.js';
+import { TRACK, FINISH, BOOST_PAD, SHORTCUT, DECO, LAGOON, BRIDGE_F0, BRIDGE_F1, pointAt } from './track.js';
 
 function drawTrackPath(ctx, width) {
   ctx.beginPath();
@@ -54,6 +54,41 @@ export function drawWorld(ctx, cam, fx, t) {
   ctx.fillText('L A U T   J A W A', -70, 0);
   ctx.restore();
 
+  // Laguna + Jembatan Kayu (kiri-atas): air di bawah, dek kayu di tepi aspal.
+  ctx.fillStyle = '#2b7fb8';
+  ctx.fillRect(LAGOON.x, LAGOON.y, LAGOON.w, LAGOON.h);
+  ctx.fillStyle = '#e8d29a';
+  ctx.fillRect(LAGOON.x - 6, LAGOON.y, 10, LAGOON.h);
+  ctx.fillRect(LAGOON.x + LAGOON.w - 4, LAGOON.y, 10, LAGOON.h);
+  ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+  ctx.lineWidth = 2;
+  for (const wv of DECO.lagoonWaves) {
+    if (wv.y < cam.y - 30 || wv.y > cam.y + cam.h + 30) continue;
+    ctx.beginPath();
+    ctx.moveTo(wv.x, wv.y + Math.sin(t * 1.2 + wv.ph) * 3);
+    ctx.quadraticCurveTo(wv.x + wv.len / 2, wv.y - 6 + Math.sin(t * 1.2 + wv.ph) * 3, wv.x + wv.len, wv.y + Math.sin(t * 1.2 + wv.ph) * 3);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#5b3a1e';
+  ctx.font = 'bold 15px system-ui, sans-serif';
+  ctx.fillText('JEMBATAN KAYU', 390, 320);
+  // Dek kayu: garis cokelat lebar di bawah aspal sepanjang laguna.
+  ctx.strokeStyle = '#8b5a2b';
+  ctx.lineCap = 'round';
+  ctx.lineWidth = TRACK_HALF * 2 + 18;
+  ctx.beginPath();
+  {
+    const L = TRACK.length;
+    const a = pointAt(L * BRIDGE_F0);
+    ctx.moveTo(a.x, a.y);
+    const steps = Math.max(2, Math.floor(((BRIDGE_F1 - BRIDGE_F0) * L) / 14));
+    for (let i = 1; i <= steps; i++) {
+      const p = pointAt(L * BRIDGE_F0 + ((BRIDGE_F1 - BRIDGE_F0) * L * i) / steps);
+      ctx.lineTo(p.x, p.y);
+    }
+  }
+  ctx.stroke();
+
   // Shortcut tanah (di bawah aspal, di atas rumput).
   ctx.strokeStyle = '#a97c50';
   ctx.lineCap = 'round';
@@ -70,7 +105,7 @@ export function drawWorld(ctx, cam, fx, t) {
   ctx.stroke();
   ctx.fillStyle = '#5b3a1e';
   ctx.font = 'bold 13px system-ui, sans-serif';
-  ctx.fillText('SHORTCUT TANAH — grip rendah!', 1368, 760);
+  ctx.fillText('SHORTCUT TANAH — grip rendah!', 2140, 1330);
 
   // Aspal: tepi putih, badan gelap, garis tengah putus-putus.
   ctx.strokeStyle = '#e5e7eb';
@@ -82,11 +117,11 @@ export function drawWorld(ctx, cam, fx, t) {
   drawTrackPath(ctx, 3);
   ctx.setLineDash([]);
 
-  // Kerb merah-putih di hairpin + chicane (segmen sample).
-  kerb(ctx, 0.47, 0.51, '#dc2626');
-  kerb(ctx, 0.51, 0.55, '#f8fafc');
-  kerb(ctx, 0.19, 0.23, '#dc2626');
-  kerb(ctx, 0.23, 0.27, '#f8fafc');
+  // Kerb merah-putih di hairpin (f~0.40) + chicane (f~0.23-0.28).
+  kerb(ctx, 0.39, 0.44, '#dc2626');
+  kerb(ctx, 0.44, 0.47, '#f8fafc');
+  kerb(ctx, 0.22, 0.26, '#dc2626');
+  kerb(ctx, 0.26, 0.30, '#f8fafc');
 
   // Boost pad: panah hijau di aspal.
   const bp = pointAt((BOOST_PAD.d0 + BOOST_PAD.d1) / 2);
@@ -176,7 +211,9 @@ function kerb(ctx, f0, f1, color) {
 }
 
 // Satu mobil top-down: bodi + kabin + spoiler + roda + lampu.
-export function drawCar(ctx, car) {
+// rot: sudut putar kamera — label KAMU di-counter-rotate supaya tetap tegak
+// di layar (bodi mobil ikut dunia, label tidak).
+export function drawCar(ctx, car, rot = 0) {
   const d = car.def;
   const L = d.len, W = d.wid;
   ctx.save();
@@ -216,15 +253,41 @@ export function drawCar(ctx, car) {
     ctx.fillStyle = d.dark;
     ctx.fillRect(-L / 2 - 5, -W / 2 - 1, 6, W + 2);
   }
+  // Ciri khas per mobil (siluet makin beda dari atas):
+  if (d.id === 'komodo') {
+    // GT panjang: strip ganda + spoiler lebar.
+    ctx.fillStyle = d.accent;
+    ctx.fillRect(-L * 0.30, -W / 2 + 3, L * 0.55, 3);
+    ctx.fillRect(-L * 0.30, W / 2 - 6, L * 0.55, 3);
+    ctx.fillStyle = d.dark;
+    ctx.fillRect(-L / 2 - 7, -W / 2 - 4, 4, W + 8);
+  } else if (d.id === 'bajaj') {
+    // Bajaj kotak: kabin besar hampir selebar bodi + atap.
+    ctx.fillStyle = '#0f172a';
+    roundRect(ctx, -L * 0.18, -W * 0.44, L * 0.42, W * 0.88, 4);
+    ctx.fill();
+    ctx.fillStyle = d.accent;
+    ctx.fillRect(-L * 0.10, -W * 0.30, L * 0.20, W * 0.60);
+  } else if (d.id === 'kancil') {
+    // Kancil ramping: sirip belakang + strip tengah.
+    ctx.fillStyle = d.dark;
+    ctx.beginPath();
+    ctx.moveTo(-L / 2 + 2, 0); ctx.lineTo(-L / 2 - 8, -W * 0.28); ctx.lineTo(-L / 2 - 8, W * 0.28);
+    ctx.closePath(); ctx.fill();
+  }
   // Nomor / strip khas.
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
   ctx.fillRect(-L * 0.28, -2, L * 0.2, 4);
   ctx.restore();
-  // Label player.
+  // Label player: tegak di layar walau kamera berputar.
   if (car.isPlayer) {
+    ctx.save();
+    ctx.translate(car.x, car.y);
+    ctx.rotate(-rot);
     ctx.fillStyle = '#facc15';
     ctx.font = 'bold 12px system-ui, sans-serif';
-    ctx.fillText('KAMU', car.x - 18, car.y - W / 2 - 10);
+    ctx.fillText('KAMU', -18, -W / 2 - 10);
+    ctx.restore();
   }
   // Kilau boost.
   if (car.boosting > 0) {

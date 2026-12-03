@@ -46,23 +46,37 @@ export function stepCar(car, input, dt, fx) {
   const fwdX = Math.cos(car.angle), fwdY = Math.sin(car.angle);
   const fwdSpeed = car.vx * fwdX + car.vy * fwdY; // kecepatan sepanjang hidung mobil
 
-  // Gas / rem / drag.
+  // Gas / rem / drag / gesek gelinding.
   let acc = 0;
   if (input.gas > 0) acc += def.accel * accMul * input.gas;
   if (input.brake > 0) acc -= def.brake * input.brake;
   acc -= PHYS.drag * fwdSpeed * Math.abs(fwdSpeed) / 500;
+  // Rolling friction: tanpa ini mobil meluncur puluhan detik setelah gas
+  // dilepas (drag kuadratik ~0 di kecepatan rendah). 120 px/s^2 -> berhenti
+  // dari top speed ~3 dtk. Hanya saat gas+rem sama-sama lepas.
+  if (input.gas <= 0 && input.brake <= 0) acc -= Math.sign(fwdSpeed) * PHYS.rollFric;
   let newFwd = fwdSpeed + acc * dt;
+  // Jangan sampai gesek membalik arah mobil.
+  if (input.gas <= 0 && input.brake <= 0) {
+    if (fwdSpeed > 0 && newFwd < 0) newFwd = 0;
+    if (fwdSpeed < 0 && newFwd > 0) newFwd = 0;
+  }
   const top = def.top * topMul;
   if (newFwd > top) newFwd = Math.max(top, newFwd - 2500 * dt);
   if (newFwd < -90) newFwd = -90; // mundur pelan saja
 
   // Steering: butuh kecepatan, melemah KUAT di kecepatan sangat tinggi
   // (radius belok minimum membesar — masuk tikungan ngebut = meluncur lebar).
+  // Fade 1.0 + ambang understeer 250 (dulu 0.6/540): di top speed baru
+  // yang lebih rendah (430), gas-terus bisa flat-out tikungan tanpa rugi —
+  // rem-awal kalah 1,117 dtk. Hukuman tikungan ngebut harus lebih keras
+  // supaya rem awal tetap membayar. Rem-awal masuk tikungan ~315 px/s
+  // (otoritas ~0.95), gas-terus 430 px/s (otoritas ~0.40).
   const spd = Math.abs(newFwd);
-  const spdFac = Math.min(1, spd / 170) * (1 - Math.max(0, (spd - 300) / 300) * 0.6);
+  const spdFac = Math.max(0.35, Math.min(1, spd / 170) * (1 - Math.max(0, (spd - 300) / 300) * 1.0));
   // Understeer: belok tajam di kecepatan tinggi -> otoritas setir jatuh.
   const cornerDemand = Math.abs(input.steer) * spd * spd / 520;
-  const under = cornerDemand > 540 ? Math.max(0.35, 540 / cornerDemand) : 1;
+  const under = cornerDemand > 250 ? Math.max(0.35, 250 / cornerDemand) : 1;
   const steerRate = def.steer * spdFac * under * input.steer;
   car.angle += steerRate * dt * (newFwd >= 0 ? 1 : -1);
   car.steerVis = input.steer;

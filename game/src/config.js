@@ -1,7 +1,7 @@
 // Sirkuit Pesisir Nusantara — config: semua konstanta game di satu tempat.
-// Canvas 2D polos, tanpa dependensi. Dunia 1760x1080, track lebar 90px.
+// Canvas 2D polos, tanpa dependensi. Dunia 2600x1700, track lebar 90px.
 
-export const WORLD = { w: 1760, h: 1080 };
+export const WORLD = { w: 2600, h: 1700 };
 export const VIEW = { w: 1280, h: 720 };
 export const TRACK_HALF = 45;
 export const LAPS = 3;
@@ -22,18 +22,18 @@ export function mulberry32(seed) {
 export const CARS = [
   {
     id: 'komodo', name: 'Komodo GT', color: '#0e9e6e', dark: '#065f46', accent: '#a7f3d0',
-    top: 520, accel: 340, brake: 760, grip: 0.90, steer: 3.0, len: 48, wid: 23,
-    spoiler: true, desc: 'Top speed tertinggi — raja straight, hati-hati di hairpin.',
+    top: 430, accel: 280, brake: 740, grip: 0.92, steer: 2.9, len: 54, wid: 22,
+    spoiler: true, desc: 'Panjang + rendah, spoiler besar. Top speed tertinggi — raja straight, berat di hairpin.',
   },
   {
     id: 'bajaj', name: 'Bajaj Turbo', color: '#f5b301', dark: '#92400e', accent: '#fef08a',
-    top: 440, accel: 430, brake: 780, grip: 0.93, steer: 3.15, len: 42, wid: 24,
-    spoiler: false, desc: 'Akselerasi tertinggi — melesat keluar tikungan, top speed rendah.',
+    top: 340, accel: 400, brake: 800, grip: 0.95, steer: 3.3, len: 38, wid: 26,
+    spoiler: false, desc: 'Pendek + lebar, kotak tanpa spoiler. Akselerasi tertinggi — melesat keluar tikungan.',
   },
   {
-    id: 'kancil', name: 'Kancil Drift', color: '#ea7a1e', dark: '#7c2d12', accent: '#fed7aa',
-    top: 480, accel: 370, brake: 740, grip: 0.82, steer: 3.3, len: 45, wid: 22,
-    spoiler: true, desc: 'Grip/drift kuat — belok tajam sambil sliding, stabil di chicane.',
+    id: 'kancil', name: 'Kancil Drift', color: '#db2777', dark: '#831843', accent: '#fbcfe8',
+    top: 380, accel: 310, brake: 720, grip: 0.78, steer: 3.5, len: 46, wid: 21,
+    spoiler: true, desc: 'Ramping pink, setir paling tajam. Grip rendah = drift panjang, stabil di chicane.',
   },
 ];
 
@@ -48,15 +48,16 @@ export const AI_COLORS = [
 // Fisika: angka yang membuat rem awal di hairpin/chicane benar-benar membayar.
 export const PHYS = {
   drag: 0.12,          // hambat udara proporsional kecepatan
-  offTop: 0.30,        // pengali top speed di rumput
-  offAccel: 0.35,      // pengali akselerasi di rumput
-  offGrip: 0.45,       // pengali grip di rumput
+  rollFric: 120,       // gesek gelinding (px/s^2) saat gas+rem lepas: mobil berhenti ~3 dtk dari top speed
+  offTop: 0.40,        // pengali top speed di rumput (fix nancep: 0.20 -> 0.40; 0.45 bikin gas-terus hampir gratis)
+  offAccel: 0.6,       // pengali akselerasi di rumput (fix nancep: 0.28 -> 0.6)
+  offGrip: 0.7,        // pengali grip di rumput (fix nancep: 0.45 -> 0.7)
   dirtTop: 0.62,       // shortcut tanah
   dirtGrip: 0.6,
   boostTop: 1.22,      // pengali top speed saat boost
   boostAccel: 1.6,
   boostTime: 1.5,
   cornerLat: 800,      // percepatan lateral maks sebelum understeer (px/s^2)
-  scrapeSlow: 0.7,      // pengali speed saat menyerempet dinding
+  scrapeSlow: 0.5,      // pengali speed saat menyerempet dinding (v2: 0.6; gas-terus nempel dinding harus rugi)
   collidePush: 130,    // dorong tabrakan antar mobil
 };

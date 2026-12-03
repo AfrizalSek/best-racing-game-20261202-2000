@@ -32,7 +32,7 @@ export function aiDefs() {
   return AI_COLORS.map((c, i) => ({
     id: 'ai' + i, name: 'AI ' + (i + 1),
     color: c.color, dark: c.dark, accent: c.accent,
-    top: 445 + (i % 3) * 18, accel: 350 + (i % 2) * 25, brake: 760,
+    top: 345 + (i % 3) * 14, accel: 300 + (i % 2) * 20, brake: 760,
     grip: 0.88 + (i % 3) * 0.015, steer: 3.0, len: c.len, wid: c.wid,
     spoiler: c.spoiler, desc: '',
   }));

@@ -24,12 +24,16 @@ export function aiInput(car, ai, playerDist, raceTime) {
   const tx = ahead.x + nx * ai.lat, ty = ahead.y + ny * ai.lat;
   const want = Math.atan2(ty - car.y, tx - car.x);
   const diff = angDiff(want, car.angle);
-  let steer = Math.max(-1, Math.min(1, diff * 2.4));
+  // Koreksi lateral ke garis balap sendiri (centerline + offset ai.lat):
+  // pure-pursuit saja tidak mengoreksi offset lateral (lihat main.js).
+  const lat = lateral(car.x, car.y, car.idx);
+  let steer = Math.max(-1, Math.min(1, diff * 2.4 - (lat - ai.lat) * 0.03));
   // Kurangi setir di kecepatan tinggi supaya tidak zigzag.
   steer *= Math.max(0.55, 1 - Math.max(0, car.speed - 380) / 500);
 
   // Target speed: kurvatura 260px ke depan; rem lebih awal di hairpin/chicane.
   let vTarget = Math.min(car.def.top, cornerSpeedAt(d, 260) * 0.97);
+  if (!Number.isFinite(vTarget)) vTarget = car.def.top; // pengaman: jangan beku
 
   // Rubber-band ringan: di depan player -> -6%, di belakang -> +6%.
   if (playerDist !== null && raceTime > 5) {

@@ -26,6 +26,7 @@ export function bindKeyboard(input, onKey) {
     if (e.code === 'Space') { input.pressed.space = true; e.preventDefault(); }
     if (e.code === 'KeyM') input.pressed.mute = true;
     if (e.code === 'KeyP') input.pressed.pause = true;
+    if (e.code === 'KeyR') input.pressed.reset = true;
     if (e.code === 'Digit1') input.pressed.car1 = true;
     if (e.code === 'Digit2') input.pressed.car2 = true;
     if (e.code === 'Digit3') input.pressed.car3 = true;
@@ -37,6 +38,7 @@ export function bindKeyboard(input, onKey) {
   });
   window.addEventListener('blur', () => {
     input.left = input.right = input.gas = input.brake = false;
+    input.steerAxis = 0;
   });
 }
 
@@ -53,6 +55,12 @@ export function touchRelease(input, name) {
 export function touchAxis(input, v) {
   input.usingTouch = true;
   input.steerAxis = Math.max(-1, Math.min(1, v));
+}
+
+// Lepas SEMUA input (failsafe: pointer hilang / tab disembunyikan).
+export function releaseAll(input) {
+  input.left = input.right = input.gas = input.brake = false;
+  input.steerAxis = 0;
 }
 
 // State gabungan untuk fisika: steer -1..1, gas 0/1, brake 0/1.

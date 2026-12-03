@@ -6,26 +6,30 @@
 
 Top-down circuit racer di sirkuit pesisir Indonesia — dibuat untuk [best-racing-game-20261202-2000](https://make.fun/bounty/best-racing-game-20261202-2000) ($100, 50 tempat, gratis). Canvas 2D polos, tanpa dependensi, semua suara disintesis WebAudio.
 
+**v2** (3 Des 2026, untuk R3): track ~2x lebih panjang (5.990 px vs 3.519 px di v1, lap ~15-17 dtk vs ~8-9 dtk) + seksi baru **Jembatan Kayu** di atas laguna, mobil makin beda (siluet + handling). v1 tersubmit 3 Des 03:33 WIB (01a23876, R1 rank 4.221, R2 rank 5.516). **Fix 5 temuan main-test HP 3 Des 17:44-17:48 WIB** (head di bawah): kamera chase berputar, top speed -20-25%, rumput lebih pemaaf + tombol RESET, mobil berhenti saat gas dilepas, tampilan lebih besar.
+
 ## Main
 
-Buka `game/index.html` lewat server statis (`node serve.ts` → http://localhost:8080), atau mainkan file tunggal `sirkuit-pesisir-play.html`.
+Buka `game/index.html` lewat server statis (`node serve.ts` → http://localhost:8080), atau mainkan file tunggal `sirkuit-pesisir-v2-play.html`.
 
-1. **Pilih mobil** (klik / tombol 1-2-3):
-   - **Komodo GT** (hijau zamrud) — top speed tertinggi, raja straight.
-   - **Bajaj Turbo** (kuning) — akselerasi tertinggi, melesat keluar tikungan.
-   - **Kancil Drift** (oranye) — grip/drift kuat, stabil di chicane.
-2. **Lampu 3-2-1-GO**, lalu balapan **3 lap lawan 5 AI** di track yang bentuknya diingat: S-curve pantai di kiri, hairpin tanjakan di atas, chicane pasar di kanan bawah.
-3. **Rem awal membayar**: masuk hairpin/chicane terlalu cepat = understeer, meluncur lebar ke rumput (lambat). Rem awal lalu gas keluar = lebih cepat — terukur di playtest.
-4. **Twist**: boost pad hijau di straight sebelum chicane (boost 1,5 dtk tapi bikin susah belok) + shortcut tanah yang memotong chicane (lebih pendek, grip rendah).
+1. **Pilih mobil** (klik / tombol 1-2-3) — makin beda di v2:
+   - **Komodo GT** (hijau zamrud, panjang + rendah 54×22, spoiler besar) — top speed 430 (tertinggi), aksel 280, grip 0,92, setir 2,9. Raja straight, berat di hairpin.
+   - **Bajaj Turbo** (kuning, pendek + lebar 38×26, kotak tanpa spoiler) — top speed 340, aksel 400 (tertinggi), grip 0,95, setir 3,3. Melesat keluar tikungan.
+   - **Kancil Drift** (pink, ramping 46×21, sirip belakang) — top speed 380, aksel 310, grip 0,78 (terendah = drift panjang), setir 3,5 (tertajam). Stabil di chicane.
+2. **Lampu 3-2-1-GO**, lalu balapan **3 lap lawan 5 AI** di track yang bentuknya diingat: S-curve pantai di kiri-bawah, **Jembatan Kayu** di atas laguna kiri-atas, hairpin tanjakan di atas-kanan, chicane pasar di kanan-bawah.
+3. **Rem awal membayar**: masuk hairpin/chicane/bridge terlalu cepat = understeer, meluncur lebar ke rumput (0,40x top speed) + nempel dinding. Rem awal lalu gas keluar = lebih cepat — terukur di playtest (solo Komodo GT 1 lap: gas-terus 17,433 dtk vs rem-awal 17,283 dtk). Nancep rumput? Setir low-speed tetap berdaya + **tombol RESET / R** teleport ke centerline terdekat.
+4. **Twist**: boost pad hijau di straight bawah sebelum chicane (boost 1,5 dtk tapi bikin susah belok) + shortcut tanah yang memotong chicane (lebih pendek, grip rendah).
 5. **Finish**: panel hasil (posisi akhir, waktu total, best lap) + restart instan (Spasi/klik).
 
 ## Sistem
 
-- **Fisika** (`physics.js`): kecepatan maju + steering yang melemah di kecepatan sangat tinggi, drift saat belok tajam (jejak ban + asap), rem kuat, off-track = grip + top speed turun, tabrakan antar mobil (dorong), dinding = pantul + percikan + `SCRAPE!` + getar kamera.
-- **AI** (`ai.js`): ikuti racing line (waypoint centerline + offset lateral per mobil), target speed dari kurvatura di depan, rubber-band ringan ±6% supaya field tetap dekat.
+- **Fisika** (`physics.js`): kecepatan maju + steering yang melemah di kecepatan sangat tinggi, drift saat belok tajam (jejak ban + asap), rem kuat, off-track = grip + top speed turun (rumput 0,40x top, aksel 0,6x, grip 0,7x — cukup pemaaf untuk keluar, motong tikungan tetap rugi), **gesek gelinding 120 px/s²: mobil berhenti ~2,8 dtk setelah gas dilepas** (tanpa ini drag kuadratik saja bikin mobil meluncur puluhan detik), setir low-speed punya otoritas minimum 0,35 (bisa belok keluar rumput dari diam), tabrakan antar mobil (dorong), dinding = pantul + percikan + `SCRAPE!` + getar kamera.
+- **Kamera chase** (`main.js` render): dunia berputar mengikuti mobil — mobil selalu menghadap atas layar, seperti kamera di belakang mobil. HUD + minimap + label KAMU tetap utara-atas/tegak. Zoom adaptif aspek viewport: HP landscape ~20:9 zoom ~1,10 (tampilan lebih besar), 16:9 tetap 0,9, portrait 0,77.
+- **AI** (`ai.js`): ikuti racing line (waypoint centerline + offset lateral per mobil), target speed dari kurvatura di depan, rubber-band ringan ±6% supaya field tetap dekat. Pengemudi (AI + autopilot uji) pakai koreksi lateral (Stanley): pure-pursuit saja tidak mengoreksi offset lateral — velocity lag saat belok panjang mendorong mobil ke dinding sampai nempel 4-5 dtk.
+- **Track** (`track.js`): Catmull-Rom closed loop 5.990 px (v1: 3.519 px), dunia 2600×1700. `cornerSpeedAt` pakai laju belok **maksimum** lokal (bukan rata-rata) + cap yaw 2,1 rad/s — target sesuai kemampuan belok nyata mobil; rata-rata menyembunyikan spike tikungan tajam pendek.
 - **Feel**: speed lines di tepi layar, jejak ban, asap drift, getar kamera, lampu countdown, SFX mesin/skid/beep/finish + loop musik pentatonik (WebAudio, tanpa file audio).
 - **HUD**: posisi besar, LAP x/3, waktu total, best lap, speed km/h, minimap track dengan dot mobil, indikator boost.
-- **Kontrol sentuh (HP, landscape)**: joystick/setir + GAS + REM sebagai tombol layar di tepi bawah (tidak menutupi track), auto-pause saat blur/hidden, viewport tanpa pinch-zoom, canvas letterbox (tanpa stretch).
+- **Kontrol sentuh (HP, landscape)**: joystick/setir + GAS + REM + **RESET** sebagai tombol layar menumpuk di atas canvas bawah (tidak mencadangkan strip — canvas pakai tinggi penuh viewport, tampilan lebih besar), auto-pause + lepas-semua-input saat blur/hidden/`lostpointercapture`, viewport tanpa pinch-zoom, canvas letterbox (tanpa stretch). Panel speed + minimap digeser di mode sentuh supaya tidak ketutup tombol. **Tombol MIRING** (kanan atas): putar tampilan 90 derajat jadi landscape bila penampil tidak memutar viewport saat HP diputar — ketuk lagi kembali tegak; best-effort fullscreen + kunci landscape, gagal pun mode putar-CSS tetap jalan.
 
 ## Kontrol
 
@@ -34,9 +38,11 @@ Buka `game/index.html` lewat server statis (`node serve.ts` → http://localhost
 | Gas | W / ↑ | Tombol GAS |
 | Rem | S / ↓ | Tombol REM |
 | Setir | A D / ← → | Joystick / tombol ◀ ▶ |
+| Reset ke track | R | Tombol RESET |
 | Mulai / restart | Spasi | Ketuk |
 | Pilih mobil | 1 / 2 / 3 | Ketuk kartu |
 | Jeda | P | Otomatis saat blur |
+| Putar landscape | — | Tombol MIRING (kanan atas) |
 | Suara | M | — |
 
 ## Struktur
@@ -46,7 +52,7 @@ game/
   index.html
   src/
     config.js    konstanta + definisi 3 mobil + fisika
-    track.js     Catmull-Rom closed loop, boost pad, shortcut, dekorasi
+    track.js     Catmull-Rom closed loop 5.990 px, boost pad, shortcut, laguna + Jembatan Kayu, dekorasi
     cars.js      state mobil + urutan balapan
     physics.js   langkah fisika, drift, dinding, tabrakan
     ai.js        racing line + target speed + rubber-band
@@ -61,6 +67,29 @@ main.ts          salin game/ + screenshots/ ke /output, tulis dossier.json
 serve.ts         server statis dev
 screenshots/     4 screenshot staged (1280x720, ≤256 KiB)
 ```
+
+## Verifikasi v2-fix (3 Des 2026 ~20:30 WIB, angka asli — fix 5 temuan main-test HP)
+
+- `makefun check --worktree`: **4 passed / 1 failed / 15 skipped** — failed hanya transcripts_present (normal sebelum bundle).
+- Dossier 2x run: byte-identik, sha256 `63742378194a93fc0ffc30324bcfa9ac53ec8ecad833b0daab68d0fdfa9bfb9d`.
+- Headless playtest (autopilot brake, ff=8): finish 3/3 lap, lap 18,833 / 16,483 / 16,450 dtk, total 51,767 dtk, posisi 1/6 (autopilot), 0 JS error.
+- **Uji rem (1 lap, solo, Komodo GT): gas-terus 17,433 dtk vs rem-awal 17,283 dtk — rem awal menang 0,150 dtk** (deterministik, gas repeat identik). Catatan tuning: top speed turun bikin gas-terus bisa flat-out tikungan (rem sempat kalah 1,117 dtk); diperbaiki dengan fade setir 0,6→1,0 + ambang understeer 540→250 + scrape 0,6→0,5 + target rem ×1,45 (×1,2 terlalu konservatif, ×1,6 seri).
+- **Uji lepas-GAS (browser, straight): dari 309 px/s berhenti 2,5 dtk, trace mulus 285→0; deselerasi aspal ~155 px/s² → dari top 430 berhenti ~2,8 dtk.** Unit fisika: setir dari diam di rumput memutar 58,2°/dtk.
+- **Uji nancep (browser): teleport ke rumput → gas+setir kembali ke aspal 0,8 dtk; tombol RESET (dan R): offTrack true→false, speed 0.** Unit fisika: kembali ke aspal 0,85 dtk.
+- Touch emulation 844x390 landscape: canvas 693x390 (dulu 558x314), zoom kamera 1,096, bar sentuh tampil, tap mulai → race, tahan GAS mobil bergerak (560,1574 → 1017,1654, speed 88), lepas GAS → input.gas=false, kamera putar terbukti (camRot err 0,000 rad; 2 screenshot: jalan miring, HUD tegak, mobil menghadap atas), tombol RESET sentuh jalan (off true→false), panel speed + minimap tidak ketutup tombol (overlap null), 0 error.
+- Touch emulation 390x844 portrait: MIRING → canvas 390x693 terputar, GAS tahan mobil bergerak (560,1574 → 930,1651, speed 172), 0 error.
+- Screenshot 4x 1280x720 JPEG: 1-cover 46.127 B, 2-corner 47.482 B, 3-battle 49.221 B, 4-finish 49.389 B (semua ≤256 KiB). Cover 5/5 checklist (track + 3 mobil + LAP 2/3 + 3/6 + 109 km/h + garis finis + minimap); battle di Jembatan Kayu (laguna + mobil rapat, 71 km/h, label KAMU tegak); finish panel (posisi 3/6, total 0:48.033, best 0:15.217).
+- Single-file playable `sirkuit-pesisir-v2-play.html` (79.442 B): load 0 error, cover shot render (speed 390).
+
+## Verifikasi v2 (3 Des 2026, angka asli — sebelum fix di atas)
+
+- `makefun check --worktree`: **4 passed / 1 failed / 15 skipped** — failed hanya transcripts_present (normal sebelum bundle).
+- Dossier 2x run: byte-identik, sha256 `d24e4cd83797f2c7419af8be487633c12d27f18462639ce17ee33137e65e57e9`.
+- Headless playtest (autopilot brake, ff=8): finish 3/3 lap, lap 17,467 / 15,350 / 15,217 dtk, total 48,033 dtk, posisi 1/6 (autopilot), 0 JS error.
+- **Uji rem (1 lap, solo, Komodo GT): gas-terus 16,533 dtk vs rem-awal 16,250 dtk — rem awal menang 0,283 dtk** (gas repeat identik 16,533). Tuning berlapis sampai lolos: rumput 0,20x top, scrape 0,6x, `cornerSpeedAt` laju-belok maksimum + cap yaw 2,1, koreksi lateral pengemudi, target rem ×1,2. Bonus: selama tuning ketemu + perbaiki bug laten v1 — `buildSamples` menimpa `pts[0]` sebelum sample terakhir dibaca sehingga `pts[799]` tx/ty NaN dan `cornerSpeedAt` NaN (di v1 tidak kena start, di v2 membekukan autopilot solo di garis start).
+- Touch emulation 844x390 landscape: bar sentuh tampil, tap mulai → countdown → race, tahan GAS+setir kiri mobil bergerak (560,1574 → 621,1492), P pause → tap lanjut, 0 error.
+- Screenshot 4x 1280x720 JPEG: 1-cover 54.867 B, 2-corner 43.957 B, 3-battle 60.874 B, 4-finish 56.089 B (semua ≤256 KiB). Cover tunjukkan 5/5 checklist (track + mobil + LAP 2/3 + 3/6 + 142 km/h + garis finis + minimap); battle di Jembatan Kayu (laguna + 3 mobil rapat, 92 km/h); finish panel (posisi 3/6, total 0:48.033, best 0:15.217).
+- Single-file playable `sirkuit-pesisir-v2-play.html` (69.721 B): load 0 error, cover shot render.
 
 ## Lisensi
 
